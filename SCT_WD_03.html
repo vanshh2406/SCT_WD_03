@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tic-Tac-Toe — PvP & Vs Computer (Animated + Sounds + Saved Scores)</title>
+<style>
+  :root{
+    --bg:#0f1220; --panel:#171a2b; --accent:#56ccf2; --accent-2:#a78bfa;
+    --text:#e9eef7; --muted:#9aa3b2; --win:#22c55e; --lose:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100svh; display:grid; place-items:center;
+    background: radial-gradient(1200px 600px at 90% -10%, #1f2340 0%, transparent 70%) , var(--bg);
+    color:var(--text); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  }
+  .app{
+    width:min(92vw,980px); display:grid; gap:18px;
+    grid-template-columns: 340px 1fr; align-items:start;
+  }
+  @media (max-width:880px){ .app{ grid-template-columns: 1fr } }
+
+  .card{
+    background:linear-gradient(180deg, #1b2036, #121527);
+    border:1px solid #232844; border-radius:18px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.25)
+  }
+  h1{ margin:.2rem 0 .6rem; font-size:1.5rem; letter-spacing:.3px }
+  .muted{ color:var(--muted); font-size:.95rem }
+  .row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+  .select, .btn, .range{
+    appearance:none; border:1px solid #2a3158; background:#121527; color:var(--text);
+    padding:10px 12px; border-radius:12px; font-weight:600; cursor:pointer;
+    transition:.2s transform,.2s background,.2s border-color, .2s box-shadow;
+  }
+  .select{ min-width:160px }
+  .btn:hover, .select:hover{ border-color:#394070; box-shadow:0 0 0 3px rgba(86,204,242,.12) }
+  .btn.primary{ background: linear-gradient(180deg, #2b365e, #1a2243); border-color:#3b4a85 }
+  .btn.ghost{ background:transparent }
+  .btn.warn{ background:linear-gradient(180deg,#3d1e1e,#2a1414); border-color:#5b2a2a }
+  .btn:active{ transform:translateY(1px) }
+
+  /* Board */
+  .board{
+    position:relative;
+    display:grid; grid-template-columns: repeat(3, min(24vw,120px));
+    gap:10px; justify-content:center; padding:18px; overflow:visible;
+  }
+  @media (min-width:900px){ .board{ grid-template-columns: repeat(3,120px) } }
+  .cell{
+    width:min(24vw,120px); height:min(24vw,120px);
+    display:grid; place-items:center; font-size: clamp(2.2rem, 10vw, 3rem);
+    font-weight:900; user-select:none; cursor:pointer;
+    border-radius:16px; border:1px solid #2a3158; background:#0f142a;
+    transition:.15s transform,.2s box-shadow,.2s background,.2s border-color;
+    animation: pop .15s ease-out;
+  }
+  @keyframes pop { from{ transform:scale(.96); opacity:.8 } to{ transform:scale(1); opacity:1 } }
+  .cell:hover{ box-shadow:0 0 0 3px rgba(167,139,250,.16); border-color:#3a4180 }
+  .cell[disabled]{ cursor:not-allowed; opacity:.6 }
+  .cell.w{ background:linear-gradient(180deg, rgba(34,197,94,.18), rgba(34,197,94,.06)); border-color:#2dd270; animation: winPulse 1s ease-in-out infinite alternate }
+  @keyframes winPulse { from{ box-shadow:0 0 0 0 rgba(34,197,94,.25) } to{ box-shadow:0 0 16px 4px rgba(34,197,94,.35) } }
+
+  .status{
+    font-size:1.05rem; background:#11162c; border:1px solid #273056;
+    padding:10px 12px; border-radius:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap
+  }
+  .pill{ padding:4px 10px; border-radius:999px; font-weight:700; font-size:.83rem }
+  .x{ color:var(--accent) } .o{ color:var(--accent-2) }
+  .pill.turn{ background:#0f142a; border:1px solid #2a3158 }
+  .score{ display:flex; gap:10px; margin-top:10px }
+  .score .box{
+    flex:1; text-align:center; padding:10px; border-radius:12px; border:1px solid #2a3158; background:#0f142a
+  }
+  footer{ text-align:center; color:#95a0b8; font-size:.85rem; margin-top:10px }
+  a{ color:#56ccf2; text-decoration:none }
+
+  /* Confetti pieces */
+  .confetti{ position:absolute; width:8px; height:12px; top:0; left:50%; opacity:0; border-radius:2px }
+</style>
+</head>
+<body>
+  <div class="app">
+    <!-- Left panel: controls -->
+    <section class="card">
+      <h1>🎮 Tic-Tac-Toe</h1>
+      <div class="row" style="margin-bottom:8px">
+        <label class="muted" for="mode">Mode</label>
+        <select id="mode" class="select" aria-label="Game mode">
+          <option value="pvp">Player vs Player</option>
+          <option value="cpu">Vs Computer</option>
+        </select>
+      </div>
+
+      <div class="row" style="margin-bottom:8px">
+        <label class="muted" for="difficulty">Difficulty</label>
+        <select id="difficulty" class="select" aria-label="AI difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+          <option value="impossible" selected>Impossible</option>
+        </select>
+      </div>
+
+      <div class="row" style="margin-bottom:8px">
+        <label class="muted" for="cpuAs">Computer plays as</label>
+        <select id="cpuAs" class="select" aria-label="Computer side">
+          <option value="O" selected>O</option>
+          <option value="X">X</option>
+        </select>
+      </div>
+
+      <div id="names" class="row" style="margin-bottom:8px">
+        <input id="p1" class="select" style="flex:1" value="Player X" aria-label="Player X name"/>
+        <input id="p2" class="select" style="flex:1" value="Player O" aria-label="Player O name"/>
+      </div>
+
+      <div class="row" style="margin:.3rem 0 1rem">
+        <button id="new" class="btn primary">↻ New Game</button>
+        <button id="swap" class="btn ghost" title="X starts first by default">⇄ Swap X / O</button>
+        <button id="resetScores" class="btn warn" title="Clear saved scores">🗑 Reset Scores</button>
+      </div>
+
+      <div class="status" id="status" role="status" aria-live="polite">
+        <span class="pill turn">Turn:</span>
+        <strong id="turnLabel" class="x">X</strong>
+        <span class="muted" id="hint">Make a move.</span>
+      </div>
+
+      <div class="score">
+        <div class="box"><div class="muted">X Wins</div><div id="sx">0</div></div>
+        <div class="box"><div class="muted">O Wins</div><div id="so">0</div></div>
+        <div class="box"><div class="muted">Draws</div><div id="sd">0</div></div>
+      </div>
+
+      <footer>Tip: 1–9 to place, <strong>R</strong> to restart. Scores are saved automatically.</footer>
+    </section>
+
+    <!-- Right panel: board -->
+    <section class="card" aria-label="Tic-Tac-Toe board">
+      <div id="board" class="board"></div>
+    </section>
+  </div>
+
+<script>
+(() => {
+  const boardEl = document.getElementById("board");
+  const modeEl  = document.getElementById("mode");
+  const diffEl  = document.getElementById("difficulty");
+  const cpuAsEl = document.getElementById("cpuAs");
+  const p1El    = document.getElementById("p1");
+  const p2El    = document.getElementById("p2");
+  const turnLbl = document.getElementById("turnLabel");
+  const hint    = document.getElementById("hint");
+  const btnNew  = document.getElementById("new");
+  const btnSwap = document.getElementById("swap");
+  const btnReset= document.getElementById("resetScores");
+  const sxEl = document.getElementById("sx"), soEl = document.getElementById("so"), sdEl = document.getElementById("sd");
+
+  // --- Storage helpers ---
+  const LS_SCORES = 'ttt_scores_v2';
+  const LS_SETTINGS = 'ttt_settings_v2';
+  function loadScores(){ try{ return JSON.parse(localStorage.getItem(LS_SCORES)) || {x:0,o:0,d:0}; }catch{ return {x:0,o:0,d:0}; } }
+  function saveScores(){ localStorage.setItem(LS_SCORES, JSON.stringify({x:+sxEl.textContent, o:+soEl.textContent, d:+sdEl.textContent})); }
+  function loadSettings(){ try{ return JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; }catch{ return {}; } }
+  function saveSettings(){ localStorage.setItem(LS_SETTINGS, JSON.stringify({mode:modeEl.value, diff:diffEl.value, cpu:cpuAsEl.value, p1:p1El.value, p2:p2El.value})); }
+
+  // --- Sounds (Web Audio API) ---
+  const ctx = (window.AudioContext ? new AudioContext() : null);
+  function tone(freq=440, dur=0.08, type='sine', gain=0.03){ if(!ctx) return; const o=ctx.createOscillator(); const g=ctx.createGain(); o.type=type; o.frequency.value=freq; g.gain.value=gain; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+dur); }
+  const sfx = {
+    place(){ tone(720,0.07,'triangle',0.03); },
+    win(){ tone(660,0.12,'sine',0.05); setTimeout(()=>tone(880,0.15,'sine',0.05),120); setTimeout(()=>tone(990,0.18,'sine',0.05),300); },
+    draw(){ tone(240,0.12,'square',0.04); setTimeout(()=>tone(200,0.12,'square',0.04),120); },
+    error(){ tone(120,0.12,'sawtooth',0.04); }
+  };
+  window.addEventListener('click', () => { if(ctx && ctx.state==='suspended') ctx.resume(); }, {once:true});
+
+  const WINS = [
+    [0,1,2],[3,4,5],[6,7,8], // rows
+    [0,3,6],[1,4,7],[2,5,8], // cols
+    [0,4,8],[2,4,6]          // diags
+  ];
+
+  let board, xIsNext, locked;
+
+  function init(load=true) {
+    board = Array(9).fill(null);
+    xIsNext = true;           // X starts
+    locked = false;
+    renderBoard();
+    if (load){
+      const sc = loadScores(); sxEl.textContent=sc.x; soEl.textContent=sc.o; sdEl.textContent=sc.d;
+      const st = loadSettings(); if(st.mode) modeEl.value=st.mode; if(st.diff) diffEl.value=st.diff; if(st.cpu) cpuAsEl.value=st.cpu; if(st.p1) p1El.value=st.p1; if(st.p2) p2El.value=st.p2;
+    }
+    syncNames();
+    setTurnLabel();
+    hint.textContent = "Make a move.";
+
+    // If computer is X and we're in CPU mode, let it start immediately
+    maybeCpuMove();
+    saveSettings();
+  }
+
+  function renderBoard(){
+    boardEl.innerHTML = "";
+    for (let i=0;i<9;i++){
+      const b = document.createElement("button");
+      b.className = "cell";
+      b.setAttribute('aria-label', `Cell ${i+1}`);
+      b.dataset.idx = i;
+      b.addEventListener("click", onCellClick);
+      b.addEventListener("keydown", e => {
+        if (e.key >= "1" && e.key <= "9") tryPlace(Number(e.key)-1);
+      });
+      b.textContent = board[i] ?? "";
+      if (locked) b.setAttribute("disabled","true");
+      boardEl.appendChild(b);
+    }
+  }
+
+  function setTurnLabel(){
+    turnLbl.textContent = xIsNext ? "X" : "O";
+    turnLbl.className = xIsNext ? "x" : "o";
+  }
+
+  function onCellClick(e){
+    const idx = Number(e.currentTarget.dataset.idx);
+    tryPlace(idx);
+  }
+
+  function tryPlace(idx){
+    if (locked || board[idx]){ sfx.error(); return; }
+    board[idx] = xIsNext ? "X" : "O";
+    updateCell(idx);
+    sfx.place();
+
+    const result = evaluate(board);
+    if (result.done){ finish(result); return; }
+
+    xIsNext = !xIsNext;
+    setTurnLabel();
+
+    // After any human or CPU move, if it's CPU's turn, play
+    maybeCpuMove();
+  }
+
+  function updateCell(i){
+    const el = boardEl.children[i];
+    el.textContent = board[i] ?? "";
+    el.style.transform = 'scale(1.06)';
+    setTimeout(()=>{ el.style.transform='scale(1)'; }, 120);
+  }
+
+  function evaluate(b){
+    for (const line of WINS){
+      const [a,b2,c] = line;
+      if (b[a] && b[a]===b[b2] && b[a]===b[c]) return {done:true, winner:b[a], line};
+    }
+    if (b.every(Boolean)) return {done:true, winner:null};
+    return {done:false};
+  }
+
+  function finish({winner, line}){
+    locked = true;
+    if (line){ for (const i of line){ boardEl.children[i].classList.add("w"); } }
+    if (winner){
+      hint.textContent = `${winner} wins!`;
+      if (winner === "X") sxEl.textContent = (+sxEl.textContent + 1); else soEl.textContent = (+soEl.textContent + 1);
+      sfx.win();
+      confettiBurst();
+    } else {
+      hint.textContent = "It's a draw.";
+      sdEl.textContent = (+sdEl.textContent + 1);
+      sfx.draw();
+    }
+    for (const c of boardEl.children) c.setAttribute("disabled","true");
+    saveScores();
+  }
+
+  // --- AI helpers ---
+  function randomMove(b){ const free = b.map((v,i) => v ? null : i).filter(i => i!==null); return free.length ? free[Math.floor(Math.random()*free.length)] : null; }
+
+  function findWinningMove(b, player){
+    for (const [a,m,c] of WINS){
+      const line=[a,m,c];
+      const marks=line.map(i=>b[i]);
+      const count=marks.filter(v=>v===player).length;
+      const emptyIdx=line.find(i=>!b[i]);
+      if (count===2 && emptyIdx!==undefined) return emptyIdx;
+    }
+    return null;
+  }
+
+  function heuristicMove(b, ai){
+    const human = ai === 'X' ? 'O' : 'X';
+    // 1) Win if possible
+    let m = findWinningMove(b, ai); if (m!==null) return m;
+    // 2) Block opponent win
+    m = findWinningMove(b, human); if (m!==null) return m;
+    // 3) Center
+    if (!b[4]) return 4;
+    // 4) Corners
+    const corners=[0,2,6,8].filter(i=>!b[i]); if (corners.length) return corners[Math.floor(Math.random()*corners.length)];
+    // 5) Sides
+    const sides=[1,3,5,7].filter(i=>!b[i]); if (sides.length) return sides[Math.floor(Math.random()*sides.length)];
+    return null;
+  }
+
+  // Minimax (unbeatable)
+  function bestMove(b, ai){ const res = minimax(b.slice(), ai, ai, ai==='X'?'O':'X', -Infinity, Infinity); return res.index; }
+  function minimax(state, player, ai, human, alpha, beta){
+    const evalRes = evaluate(state);
+    if (evalRes.done){
+      if (evalRes.winner === ai) return {score: 10};
+      if (evalRes.winner === human) return {score: -10};
+      return {score: 0};
+    }
+    const moves = [];
+    for (let i=0;i<9;i++){
+      if (!state[i]){
+        state[i] = player;
+        const next = minimax(state, player === "X" ? "O" : "X", ai, human, alpha, beta);
+        moves.push({index:i, score: next.score});
+        state[i] = null;
+        if (player === ai){ alpha = Math.max(alpha, next.score); if (beta <= alpha) break; }
+        else { beta = Math.min(beta, next.score); if (beta <= alpha) break; }
+      }
+    }
+    let best = null;
+    if (player === ai){ let max = -Infinity; for (const m of moves){ if (m.score > max){ max = m.score; best = m; } } }
+    else { let min = Infinity; for (const m of moves){ if (m.score < min){ min = m.score; best = m; } } }
+    return best ?? {index:null, score:0};
+  }
+
+  // Decide move by difficulty
+  function aiMoveIndex(){
+    const ai = xIsNext ? 'X' : 'O';
+    const diff = diffEl.value;
+    if (diff==='easy') return randomMove(board);
+    if (diff==='medium') return heuristicMove(board, ai);
+    if (diff==='hard'){
+      // 1-ply lookahead: choose move that maximizes immediate score using heuristic
+      let best=null, bestScore=-999;
+      for (let i=0;i<9;i++) if (!board[i]){ board[i]=ai; const score=scoreBoard(board, ai); board[i]=null; if (score>bestScore){ bestScore=score; best=i; } }
+      return best!==null?best:randomMove(board);
+    }
+    // impossible
+    return bestMove(board, ai);
+  }
+  function scoreBoard(b, ai){ // simple heuristic scoring
+    const human = ai==='X'?'O':'X';
+    let s=0;
+    for (const [a,m,c] of WINS){
+      const line=[b[a],b[m],b[c]];
+      const aiC=line.filter(v=>v===ai).length;
+      const huC=line.filter(v=>v===human).length;
+      if (aiC && !huC) s += aiC===2?5:2;
+      if (huC && !aiC) s -= huC===2?5:2;
+    }
+    if (b[4]===ai) s+=1; // center bonus
+    return s;
+  }
+
+  // --- Turn ownership & CPU trigger ---
+  function isCpuTurn(){ if (modeEl.value === "pvp") return false; const cpu = (cpuAsEl.value || "O"); return (xIsNext && cpu === "X") || (!xIsNext && cpu === "O"); }
+  function maybeCpuMove(){ if (!isCpuTurn() || locked) return; const moveIdx = aiMoveIndex(); if (moveIdx !== null && moveIdx !== undefined){ setTimeout(() => tryPlace(moveIdx), 220); } }
+
+  // --- Confetti ---
+  function confettiBurst(){
+    const n=24; const rect=boardEl.getBoundingClientRect();
+    for(let i=0;i<n;i++){
+      const c=document.createElement('div');
+      c.className='confetti';
+      c.style.left= (50 + (Math.random()*40-20))+'%';
+      c.style.top='0%';
+      c.style.opacity='1';
+      c.style.background = `hsl(${Math.floor(Math.random()*360)} 80% 60%)`;
+      c.style.transform=`rotate(${Math.random()*360}deg)`;
+      c.style.transition='transform 1s ease-out, top 1s ease-out, opacity .9s ease-out';
+      boardEl.appendChild(c);
+      requestAnimationFrame(()=>{
+        c.style.top='120%';
+        c.style.transform=`translateY(0) rotate(${Math.random()*720-360}deg)`;
+        c.style.opacity='0';
+      });
+      setTimeout(()=>c.remove(),1100);
+    }
+  }
+
+  // --- UI wiring ---
+  btnNew.addEventListener("click", () => { init(false); unlock(); });
+  btnSwap.addEventListener("click", () => {
+    [p1El.value, p2El.value] = [p2El.value, p1El.value];
+    xIsNext = true; setTurnLabel();
+    init(false); // restart so the right side starts if CPU is X
+  });
+  btnReset.addEventListener('click', () => { sxEl.textContent='0'; soEl.textContent='0'; sdEl.textContent='0'; saveScores(); hint.textContent='Scores reset.'; });
+  modeEl.addEventListener("change", () => { saveSettings(); init(false); });
+  diffEl.addEventListener("change", () => { saveSettings(); init(false); });
+  cpuAsEl.addEventListener("change", () => { saveSettings(); init(false); });
+  p1El.addEventListener('change', saveSettings);
+  p2El.addEventListener('change', saveSettings);
+
+  function unlock(){ locked = false; for (const c of boardEl.children) c.removeAttribute("disabled"); hint.textContent = "Make a move."; }
+
+  function syncNames(){
+    const cpuMode = modeEl.value !== "pvp";
+    if (!cpuMode){
+      if (p1El.value.includes("Computer")) p1El.value = "Player X";
+      if (p2El.value.includes("Computer")) p2El.value = "Player O";
+      return;
+    }
+    const cpu = cpuAsEl.value;
+    if (cpu === "X"){ p1El.value = "Computer (X)"; if (!p2El.value.includes("Player")) p2El.value = "Player O"; }
+    else { p2El.value = "Computer (O)"; if (!p1El.value.includes("Player")) p1El.value = "Player X"; }
+  }
+
+  // Keyboard shortcuts 1–9 and R
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key >= "1" && e.key <= "9") tryPlace(Number(e.key) - 1);
+    if (e.key.toLowerCase() === "r") btnNew.click();
+  });
+
+  // start
+  init(true);
+})();
+</script>
+</body>
+</html>
